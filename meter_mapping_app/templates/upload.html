@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload Excel File - Meter Mapping</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-indigo-100 min-h-screen">
+    <div class="container mx-auto px-4 py-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">⚡ Meter Location Mapping System</h1>
+            <p class="text-gray-600">Upload Excel file to visualize Consumer, DT & Feeder locations on map</p>
+        </div>
+
+        <!-- Upload Section -->
+        <div class="bg-white rounded-2xl shadow-xl p-8 max-w-2xl mx-auto">
+            <div class="flex flex-col items-center">
+                <div class="w-full">
+                    <label class="block mb-4">
+                        <div class="border-2 border-dashed border-blue-300 rounded-xl p-12 text-center cursor-pointer hover:border-blue-500 hover:bg-blue-50 transition duration-300" id="dropzone">
+                            <svg class="mx-auto h-16 w-16 text-blue-500 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                            </svg>
+                            <p class="text-xl font-semibold text-gray-700 mb-2">Drop Excel file here or click to browse</p>
+                            <p class="text-sm text-gray-500 mb-2">Supports .xlsx and .xls files (Max 16MB)</p>
+                            <p class="text-xs text-gray-400">Required sheets: Consumer, DT, Feeder</p>
+                            <input type="file" id="fileInput" accept=".xlsx,.xls" class="hidden">
+                        </div>
+                    </label>
+                    
+                    <button id="uploadBtn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-6 rounded-lg transition duration-300 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed text-lg" disabled>
+                        📤 Upload & View Map
+                    </button>
+                </div>
+
+                <!-- Loading Spinner -->
+                <div id="loadingSpinner" class="hidden mt-6 text-center">
+                    <div class="loading-spinner mx-auto"></div>
+                    <p class="text-gray-600 mt-3 font-semibold">Processing file...</p>
+                </div>
+
+                <!-- Error Message -->
+                <div id="errorMessage" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg mt-4 w-full" role="alert">
+                    <strong class="font-bold">Error!</strong>
+                    <span id="errorText" class="block sm:inline"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Instructions -->
+        <div class="max-w-2xl mx-auto mt-8 bg-white rounded-xl shadow-lg p-6">
+            <h3 class="text-lg font-bold text-gray-800 mb-3">📋 Instructions:</h3>
+            <ul class="space-y-2 text-gray-600">
+                <li class="flex items-start">
+                    <span class="text-blue-500 mr-2">✓</span>
+                    <span>Excel file must contain 3 sheets: <strong>Consumer</strong>, <strong>DT</strong>, and <strong>Feeder</strong></span>
+                </li>
+                <li class="flex items-start">
+                    <span class="text-blue-500 mr-2">✓</span>
+                    <span>Consumer sheet needs: <strong>Meter Latitude</strong> & <strong>Meter Longitude</strong></span>
+                </li>
+                <li class="flex items-start">
+                    <span class="text-blue-500 mr-2">✓</span>
+                    <span>DT sheet needs: <strong>DT Latitude</strong> & <strong>DT Longitude</strong></span>
+                </li>
+                <li class="flex items-start">
+                    <span class="text-blue-500 mr-2">✓</span>
+                    <span>Feeder sheet needs: <strong>Feeder Latitude</strong> & <strong>Feeder Longitude</strong></span>
+                </li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+
+        const fileInput = document.getElementById('fileInput');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const dropzone = document.getElementById('dropzone');
+
+        dropzone.addEventListener('click', () => fileInput.click());
+
+        dropzone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-blue-500', 'bg-blue-50');
+        });
+
+        dropzone.addEventListener('dragleave', () => {
+            dropzone.classList.remove('border-blue-500', 'bg-blue-50');
+        });
+
+        dropzone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-blue-500', 'bg-blue-50');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                selectedFile = files[0];
+                uploadBtn.disabled = false;
+                updateDropzoneText(files[0].name);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                selectedFile = e.target.files[0];
+                uploadBtn.disabled = false;
+                updateDropzoneText(e.target.files[0].name);
+            }
+        });
+
+        function updateDropzoneText(filename) {
+            const textEl = dropzone.querySelector('p.text-xl');
+            textEl.innerHTML = `✅ Selected: <strong>${filename}</strong>`;
+        }
+
+        uploadBtn.addEventListener('click', uploadFile);
+
+        async function uploadFile() {
+            if (!selectedFile) return;
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            document.getElementById('loadingSpinner').classList.remove('hidden');
+            document.getElementById('errorMessage').classList.add('hidden');
+            uploadBtn.disabled = true;
+
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    // Redirect to map page with data
+                    sessionStorage.setItem('mapData', JSON.stringify(result.data));
+                    sessionStorage.setItem('mapStats', JSON.stringify(result.stats));
+                    window.location.href = '/map';
+                } else {
+                    showError(result.error);
+                }
+            } catch (error) {
+                showError('Failed to upload file: ' + error.message);
+            } finally {
+                document.getElementById('loadingSpinner').classList.add('hidden');
+                uploadBtn.disabled = false;
+            }
+        }
+
+        function showError(message) {
+            document.getElementById('errorText').textContent = message;
+            document.getElementById('errorMessage').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
